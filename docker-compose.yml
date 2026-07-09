@@ -1,0 +1,32 @@
+# Weaviate plus a local vectoriser. Nothing here calls a paid service.
+# The transformers-inference container runs the embedding model on CPU,
+# and Weaviate calls it over the internal Docker network.
+services:
+  weaviate:
+    image: cr.weaviate.io/semitechnologies/weaviate:1.28.4
+    ports:
+      - "8080:8080"     # REST + GraphQL
+      - "50051:50051"   # gRPC (used by the v4 client)
+    restart: on-failure:0
+    environment:
+      QUERY_DEFAULTS_LIMIT: 25
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "true"
+      PERSISTENCE_DATA_PATH: "/var/lib/weaviate"
+      ENABLE_MODULES: "text2vec-transformers"
+      DEFAULT_VECTORIZER_MODULE: "text2vec-transformers"
+      TRANSFORMERS_INFERENCE_API: "http://t2v-transformers:8080"
+      CLUSTER_HOSTNAME: "node1"
+    volumes:
+      - weaviate_data:/var/lib/weaviate
+    depends_on:
+      - t2v-transformers
+
+  t2v-transformers:
+    # A small sentence-transformers model tuned for retrieval. CPU only,
+    # so it runs on any laptop without a GPU.
+    image: cr.weaviate.io/semitechnologies/transformers-inference:sentence-transformers-multi-qa-MiniLM-L6-cos-v1
+    environment:
+      ENABLE_CUDA: "0"
+
+volumes:
+  weaviate_data:
